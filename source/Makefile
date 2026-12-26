@@ -54,6 +54,8 @@ src += simulation_class.f03
 include proj_template/Makefile
 include proj_popas/Makefile
 include proj_subcyc/Makefile
+# GPU version
+include gpu/Makefile
 # src += main.f03
 main_src = main.f03
 # ------------------------------------------------------------------------------
@@ -61,6 +63,7 @@ main_src = main.f03
 # Parse source files to generate object files
 objs := $(patsubst %.f03,$(builddir)/%.o,$(src))
 objs := $(patsubst %.c,  $(builddir)/%.o,$(objs))
+objs += $(addprefix $(builddir)/,$(gpu_objs))
 main_obj := $(builddir)/main.o
 
 # Generate date stamp

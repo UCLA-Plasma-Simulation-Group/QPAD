@@ -9,4 +9,5 @@
 *elog*
 .depend
 bin
-source/build
+bin_*/
+source/build*

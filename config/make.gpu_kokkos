@@ -1,0 +1,58 @@
+# GPU version (Kokkos), see source/gpu/README.md
+# Build with:  cd source && make sys=gpu_kokkos builddir=build_gpu
+#
+# Settings for TP12: Ubuntu packages of OpenMPI and HDF5, Hypre in
+# ~/software/hypre-install, json-fortran in ~/json-fortran-6.3.0/build, and the Kokkos settings of the skeleton codes
+# (GeForce RTX 2060 = sm_75, CUDA 12.6, Kokkos 5 built with g++-13).
+
+include ../config/make.gnu_openmpi
+
+# Libraries (these replace the paths in make.gnu_openmpi)
+HDF5_INC = /usr/include/hdf5/openmpi
+HDF5_LIB = /usr/lib/x86_64-linux-gnu/hdf5/openmpi
+# Hypre is built from source: the one of Ubuntu needs libraries made with another
+# compiler, and may bring in a second Kokkos without CUDA
+HYPRE_LIB = $(HOME)/software/hypre-install/lib
+JSON_HOME = $(HOME)/json-fortran-6.3.0/build
+JSON_INC = $(JSON_HOME)/include
+JSON_LIB = $(JSON_HOME)/lib
+LDF = $(HYPRE_LIB)/libHYPRE.a $(JSON_LIB)/libjsonfortran.a -L$(HDF5_LIB) \
+-lhdf5_fortran -lhdf5 -lz
+
+# Build the GPU version
+IF_GPU = 1
+
+# Uncomment to use single precision for the plasma particles. Fields, field
+# solvers, beams and lasers always use double precision.
+# GPU_SINGLE = 1
+
+# These must match the Kokkos installation
+KOKKOS_HOME ?= $(HOME)/software/kokkos-install
+CUDA_ARCH ?= sm_75
+CUDAHOME ?= /usr/local/cuda-12.6
+KK_STD ?= c++20
+
+# nvcc_wrapper uses mpicxx, with this host compiler
+export NVCC_WRAPPER_DEFAULT_COMPILER = mpicxx
+export OMPI_CXX ?= g++-13
+export MPICH_CXX ?= g++-13
+
+KK_CXX = $(KOKKOS_HOME)/bin/nvcc_wrapper
+KK_OPTS = -std=$(KK_STD) -O3 -DOMPI_SKIP_MPICXX -DMPICH_SKIP_MPICXX -extended-lambda -Wext-lambda-captures-this \
+-arch=$(CUDA_ARCH) -fopenmp -DKOKKOS_DEPENDENCE -I$(KOKKOS_HOME)/include \
+-I$(CUDAHOME)/include
+
+# The kernels do not need nvcc for the link, so the system's own compiler does it. g++-13
+# cannot, if a system library was built with a newer one. The C++ library
+# is given by its full path to get the one of the system.
+LINKER = mpif90
+LINKER_OPTS = -fopenmp -O3 -no-pie
+CXX_LIB ?= /usr/lib/x86_64-linux-gnu/libstdc++.so.6
+# Kokkos by its full path too: Ubuntu may also have a libkokkoscore, without CUDA
+KOKKOS_LIB := $(firstword $(wildcard $(KOKKOS_HOME)/lib*/libkokkoscore.a \
+$(KOKKOS_HOME)/lib*/libkokkoscore.so))
+ifeq ($(KOKKOS_LIB),)
+$(error libkokkoscore not found in $(KOKKOS_HOME))
+endif
+LDF += $(KOKKOS_LIB) -Wl,-rpath,$(dir $(KOKKOS_LIB)) \
+-L$(CUDAHOME)/lib64 -Wl,-rpath,$(CUDAHOME)/lib64 -lcudart -lcuda $(CXX_LIB) -ldl

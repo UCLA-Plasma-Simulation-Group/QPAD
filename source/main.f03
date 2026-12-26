@@ -57,6 +57,10 @@ function create_simulation(opts) result(sim)
   use simulation_subcyc_class
 #endif
 
+#ifdef ENABLE_GPU
+  use simulation_gpu_class
+#endif
+
   implicit none
 
   type(options), intent(in) :: opts
@@ -80,6 +84,13 @@ function create_simulation(opts) result(sim)
       allocate( simulation_subcyc :: sim )
 #else
       call error_and_die( '[ERROR] The requested module (SUBCYC) is not compiled.' )
+#endif
+
+    case ( p_sim_gpu )
+#ifdef ENABLE_GPU
+      allocate( simulation_gpu :: sim )
+#else
+      call error_and_die( '[ERROR] The requested module (GPU) is not compiled.' )
 #endif
 
     case ( p_sim_tmplt )

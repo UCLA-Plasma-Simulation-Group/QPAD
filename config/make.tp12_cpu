@@ -1,0 +1,14 @@
+# CPU version on TP12 (Ubuntu, gfortran, OpenMPI). Neither Kokkos nor CUDA is needed.
+# Build with:  cd source && make sys=tp12_cpu builddir=build_cpu bindir=../bin_cpu
+
+include ../config/make.gnu_openmpi
+
+# Libraries (these replace the paths in make.gnu_openmpi), same as in make.gpu_kokkos
+HDF5_INC = /usr/include/hdf5/openmpi
+HDF5_LIB = /usr/lib/x86_64-linux-gnu/hdf5/openmpi
+HYPRE_LIB = $(HOME)/software/hypre-install/lib
+JSON_HOME = $(HOME)/json-fortran-6.3.0/build
+JSON_INC = $(JSON_HOME)/include
+JSON_LIB = $(JSON_HOME)/lib
+LDF = $(HYPRE_LIB)/libHYPRE.a $(JSON_LIB)/libjsonfortran.a -L$(HDF5_LIB) \
+-lhdf5_fortran -lhdf5 -lz

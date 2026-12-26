@@ -26,11 +26,12 @@ type species2d
    private
 
    class(part2d), public, pointer :: part => null()
-   class(field_rho), allocatable :: q, qn
+   class(field_rho), allocatable, public :: q
+   class(field_rho), allocatable :: qn
    class(field_jay), allocatable :: cu, amu
    class(field_djdxi), allocatable :: dcu
    class(fdist2d), pointer :: pf => null()
-   integer :: push_type
+   integer, public :: push_type
 
    contains
 

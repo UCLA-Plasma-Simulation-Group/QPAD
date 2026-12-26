@@ -65,6 +65,9 @@ subroutine init_options( this, input_file )
   case ("subcycling")
     this%algorithm = p_sim_subcyc
 
+  case ("gpu")
+    this%algorithm = p_sim_gpu
+
   case ("template")
     this%algorithm = p_sim_tmplt
 
