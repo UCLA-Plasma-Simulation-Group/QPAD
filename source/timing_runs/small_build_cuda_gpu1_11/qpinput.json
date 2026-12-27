@@ -1,0 +1,125 @@
+{
+ "simulation": {
+  "nodes": [
+   1,
+   1
+  ],
+  "grid": [
+   128,
+   192
+  ],
+  "box": {
+   "r": [
+    0.0,
+    5.0
+   ],
+   "xi": [
+    -5.0,
+    5.0
+   ]
+  },
+  "field_boundary": "open",
+  "max_mode": 1,
+  "interpolation": "linear",
+  "n0": 1e+16,
+  "nbeams": 1,
+  "nspecies": 1,
+  "nneutrals": 0,
+  "nlasers": 0,
+  "dump_restart": false,
+  "ndump_restart": 1,
+  "read_restart": false,
+  "restart_timestep": 1,
+  "iter_max": 10,
+  "iter_reltol": 0.001,
+  "iter_abstol": 0.001,
+  "verbose": 0,
+  "if_timing": false,
+  "random_seed": 10,
+  "algorithm": "gpu",
+  "length": 110.5,
+  "dz": 10.0
+ },
+ "beam": [
+  {
+   "geometry": "cartesian",
+   "profile": [
+    "gaussian",
+    "gaussian",
+    "gaussian"
+   ],
+   "evolution": true,
+   "push_type": "reduced",
+   "has_spin": false,
+   "ppc": [
+    2,
+    2,
+    2
+   ],
+   "num_theta": 16,
+   "npmax": 1000000,
+   "q": -1.0,
+   "m": 1.0,
+   "gamma": 2000,
+   "density": 4.0,
+   "quiet_start": true,
+   "gauss_center": [
+    0.0,
+    0.0,
+    -2.5
+   ],
+   "gauss_sigma": [
+    0.25,
+    0.25,
+    0.5
+   ],
+   "range1": [
+    -1.25,
+    1.25
+   ],
+   "range2": [
+    -1.25,
+    1.25
+   ],
+   "range3": [
+    -5.0,
+    0.0
+   ],
+   "uth": [
+    5.0,
+    5.0,
+    0.0
+   ],
+   "den_min": 1e-10,
+   "diag": []
+  }
+ ],
+ "species": [
+  {
+   "profile": [
+    "uniform",
+    "uniform"
+   ],
+   "ppc": [
+    4,
+    2
+   ],
+   "num_theta": 16,
+   "q": -1.0,
+   "m": 1.0,
+   "density": 1.0,
+   "push_type": "robust",
+   "diag": []
+  }
+ ],
+ "field": {
+  "diag": [
+   {
+    "name": [
+     "ez_cyl_m"
+    ],
+    "ndump": 100000
+   }
+  ]
+ }
+}

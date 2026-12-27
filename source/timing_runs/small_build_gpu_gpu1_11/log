@@ -1,0 +1,30 @@
+ The number of particles will be doubled for quiet-start initialization.
+ Initializing simulation...
+ Using user-specified seeds for pseudo-random numbers.
+ Initializing fields...
+ Initializing beams...
+ Initializing lasers...
+ Initializing plasma...
+ Initializing diagnostics...
+ Initializing pipeline...
+Kokkos::OpenMP::initialize WARNING: OMP_PROC_BIND environment variable not set
+  In general, for best performance with OpenMP 4.0 or better set OMP_PROC_BIND=spread and OMP_PLACES=threads
+  For best performance with OpenMP 3.1 set OMP_PROC_BIND=true
+  For unit testing set OMP_PROC_BIND=false
+
+MPI detected: For OpenMP binding to work as intended, MPI ranks must be bound to exclusive CPU sets.
+
+ [proc 0] Using GPU 0 of 1 on this node
+ Starting simulation...
+ 3D step = 1
+ 3D step = 2
+ 3D step = 3
+ 3D step = 4
+ 3D step = 5
+ 3D step = 6
+ 3D step = 7
+ 3D step = 8
+ 3D step = 9
+ 3D step = 10
+ 3D step = 11
+ Terminating simulation...
