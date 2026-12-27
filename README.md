@@ -12,6 +12,9 @@ QuickPIC with Azimuthal Decomposition (QPAD) is a quasi-3D parallel (MPI-based) 
 - Multiple initialization for beams and plasma species
 - Import beam particles from file
 - Parallel cyclic reduction Poisson solver (Hypre)
+- GPU support
+
+In the GPU-KOKKOS branch of this code GPU calls are written in both CUDA and Kokkos, and can be used on all current GPU's (NVIDIA, AMD, and Intel).  Kokkos is about 3-10% slower compared to CUDA on nVIDIA hardwares but it provides portability across all GPU's.
 
 More simulation features and hardware supports are being developed, including
 
