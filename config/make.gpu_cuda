@@ -1,0 +1,55 @@
+# GPU version (native CUDA, without Kokkos), see source/gpu/README.md
+# Build with:  cd source && make sys=gpu_cuda builddir=build_cuda
+#
+# Settings for TP12: Ubuntu packages of OpenMPI and HDF5, Hypre in
+# ~/software/hypre-install, json-fortran in ~/json-fortran-6.3.0/build, and CUDA
+# 12.6 with g++-13 (GeForce RTX 2060 = sm_75).
+
+include ../config/make.gnu_openmpi
+
+# Libraries (these replace the paths in make.gnu_openmpi)
+HDF5_INC = /usr/include/hdf5/openmpi
+HDF5_LIB = /usr/lib/x86_64-linux-gnu/hdf5/openmpi
+HYPRE_LIB = $(HOME)/software/hypre-install/lib
+JSON_HOME = $(HOME)/json-fortran-6.3.0/build
+JSON_INC = $(JSON_HOME)/include
+JSON_LIB = $(JSON_HOME)/lib
+LDF = $(HYPRE_LIB)/libHYPRE.a $(JSON_LIB)/libjsonfortran.a -L$(HDF5_LIB) \
+-lhdf5_fortran -lhdf5 -lz
+
+# Build the GPU version
+IF_GPU = 1
+
+# Uncomment to use single precision for the plasma particles. Fields, field
+# solvers, beams and lasers always use double precision.
+# GPU_SINGLE = 1
+
+CUDA_ARCH ?= sm_75
+CUDAHOME ?= /usr/local/cuda-12.6
+NVCC ?= $(CUDAHOME)/bin/nvcc
+# host compiler for nvcc
+CUDA_HOST_CXX ?= g++-13
+# folders with mpi.h
+MPI_INC ?= $(addprefix -I,$(shell mpicxx --showme:incdirs))
+
+CU_OPTS = -ccbin $(CUDA_HOST_CXX) -std=c++17 -O3 -extended-lambda \
+-arch=$(CUDA_ARCH) -DOMPI_SKIP_MPICXX -DMPICH_SKIP_MPICXX $(MPI_INC)
+ifdef GPU_SINGLE
+CU_OPTS += -DQPAD_GPU_SINGLE
+endif
+
+# Use the CUDA kernels in source/gpu/cuda in place of the Kokkos ones, which are
+# listed in source/gpu/Makefile
+override gpu_objs = cuqfield.o cuqplasma.o cuqbeam.o cuqlaser.o
+vpath %.cu gpu/cuda
+$(builddir)/%.o : %.cu gpu/cuda/cuqpad.h
+	@echo "[CUDA] $(<F)"
+	@$(NVCC) $(CU_OPTS) -c $< -o $@
+
+# The system's own compiler does the link. The C++ library is given by its
+# full path to get the one of the system.
+LINKER = mpif90
+LINKER_OPTS = -fopenmp -O3 -no-pie
+CXX_LIB ?= /usr/lib/x86_64-linux-gnu/libstdc++.so.6
+LDF += -L$(CUDAHOME)/lib64 -Wl,-rpath,$(CUDAHOME)/lib64 -lcudart -lcuda \
+$(CXX_LIB) -ldl

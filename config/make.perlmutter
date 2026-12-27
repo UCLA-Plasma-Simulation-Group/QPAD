@@ -1,0 +1,75 @@
+# Perlmutter GPU nodes (NERSC): AMD Milan CPUs, 4 NVIDIA A100 per node.
+# First:  source gpu/perlmutter/env.sh      (loads the modules)
+# Then, in the source directory:
+#   make sys=perlmutter GPU=cuda   builddir=build_cuda   bindir=../bin_cuda
+#   make sys=perlmutter GPU=kokkos builddir=build_kokkos bindir=../bin_kokkos
+#   make sys=perlmutter GPU=none   builddir=build_cpu    bindir=../bin_cpu
+
+GPU ?= cuda
+ifeq ($(filter $(GPU),cuda kokkos none),)
+$(error GPU must be cuda, kokkos or none)
+endif
+ifndef CRAY_MPICH_DIR
+$(error Load the modules first: source gpu/perlmutter/env.sh)
+endif
+
+# The Cray wrappers add MPI and HDF5 (module cray-hdf5-parallel)
+FC = ftn
+FC_OPTS = -g -O3 -fdefault-real-8 -fdefault-double-8 -fopenmp -ffree-form \
+-fallow-argument-mismatch
+CC = cc
+CC_OPTS = -O3 -std=c99
+FPP = gcc -C -P -E -cpp
+PYTHON = python3
+LINKER = ftn
+LINKER_OPTS = -fopenmp -O3 -no-pie
+
+# Libraries that you build yourself, see source/gpu/perlmutter/README.md
+QPAD_LIBS ?= $(HOME)/qpad_libs
+JSON_HOME ?= $(QPAD_LIBS)/json-fortran/build
+HYPRE_LIB ?= $(QPAD_LIBS)/hypre/lib
+KOKKOS_HOME ?= $(QPAD_LIBS)/kokkos
+INCF = -I$(JSON_HOME)/include
+LDF = $(HYPRE_LIB)/libHYPRE.a $(JSON_HOME)/lib/libjsonfortran.a
+
+# Uncomment to use single precision for the plasma particles
+# GPU_SINGLE = 1
+
+ifneq ($(GPU),none)
+IF_GPU = 1
+CUDA_ARCH ?= sm_80
+CUDAHOME ?= $(or $(CUDA_HOME),$(CUDATOOLKIT_HOME))
+CUDA_HOST_CXX ?= g++
+MPI_INC ?= -I$(CRAY_MPICH_DIR)/include
+CU_LIBS = -L$(CUDAHOME)/lib64 -Wl,-rpath,$(CUDAHOME)/lib64 -lcudart -lcuda \
+-lstdc++ -ldl
+endif
+
+ifeq ($(GPU),cuda)
+CU_OPTS = -ccbin $(CUDA_HOST_CXX) -std=c++17 -O3 -extended-lambda \
+-arch=$(CUDA_ARCH) -DMPICH_SKIP_MPICXX $(MPI_INC)
+ifdef GPU_SINGLE
+CU_OPTS += -DQPAD_GPU_SINGLE
+endif
+# the CUDA kernels take the place of the Kokkos ones in source/gpu/Makefile
+override gpu_objs = cuqfield.o cuqplasma.o cuqbeam.o cuqlaser.o
+vpath %.cu gpu/cuda
+$(builddir)/%.o : %.cu gpu/cuda/cuqpad.h
+	@echo "[CUDA] $(<F)"
+	@nvcc $(CU_OPTS) -c $< -o $@
+LDF += $(CU_LIBS)
+endif
+
+ifeq ($(GPU),kokkos)
+KK_STD ?= c++20
+export NVCC_WRAPPER_DEFAULT_COMPILER = $(CUDA_HOST_CXX)
+KK_CXX = $(KOKKOS_HOME)/bin/nvcc_wrapper
+KK_OPTS = -std=$(KK_STD) -O3 -DMPICH_SKIP_MPICXX -extended-lambda \
+-Wext-lambda-captures-this -arch=$(CUDA_ARCH) -DKOKKOS_DEPENDENCE \
+-I$(KOKKOS_HOME)/include $(MPI_INC)
+KOKKOS_LIB := $(firstword $(wildcard $(KOKKOS_HOME)/lib*/libkokkoscore.a))
+ifeq ($(KOKKOS_LIB),)
+$(error libkokkoscore.a not found in $(KOKKOS_HOME))
+endif
+LDF += $(KOKKOS_LIB) $(CU_LIBS)
+endif

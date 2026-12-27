@@ -1,15 +1,27 @@
 # QPAD on GPUs
 
 GPU version of the standard QPAD algorithm for beams, plasma species and lasers,
-written with Kokkos. Every MPI process is one pipeline stage in xi and uses one GPU.
+Every MPI process is one pipeline stage in xi and uses one GPU. There are two versions
+of the GPU kernels, with the same input files and the same results up to roundoff:
+
+| Version | Kernels | Configuration | Needs |
+|---|---|---|---|
+| Kokkos | `gpu/kkq*.cpp` | `config/make.gpu_kokkos` | Kokkos built with CUDA |
+| CUDA | `gpu/cuda/cuq*.cu` | `config/make.gpu_cuda` | only CUDA |
+
+The Fortran part is shared. The equations are written out in both, so a change to the
+physics must be made in both.
 
 ## Build
 
     cd source
-    make sys=gpu_kokkos builddir=build_gpu
+    make sys=gpu_kokkos builddir=build_gpu bindir=../bin_gpu
+    make sys=gpu_cuda builddir=build_cuda bindir=../bin_cuda
 
-`config/make.gpu_kokkos` has the settings (Kokkos path, GPU architecture, CUDA path).
-Use a build directory of its own, because the CPU build uses `build`. Without `IF_GPU`
+Add `GPU_SINGLE=1` for single precision plasma particles, in a build directory of its own.
+
+The two files in `config` have the settings (Kokkos path, GPU architecture, CUDA path).
+Use a build directory for each version, because the CPU build uses `build`. Without `IF_GPU`
 in the configuration file nothing in this directory is compiled.
 
 For a CPU test build, use a Kokkos installation without CUDA, and set `KK_CXX = mpicxx`,
@@ -31,7 +43,7 @@ Optional parameters, also in `simulation`:
 | Name | Default | Meaning |
 |---|---|---|
 | `gpu_tile` | 8 | radial cells per particle tile |
-| `gpu_chunk` | 256 | plasma particles per Kokkos team in the deposit |
+| `gpu_chunk` | 256 | plasma particles per team (block of threads) in the deposit |
 | `gpu_reorder` | 16 | slices between two reorderings of the particle arrays |
 | `gpu_local_background` | false | background as in the CPU code, see below |
 
@@ -72,6 +84,29 @@ down. Turn it off for production runs.
   are solved in one kernel. The laser uses the same method as `fpcr_penta_class`, so as in
   the CPU code the number of radial cells must be a power of 2 with lasers.
 
+### The CUDA version
+
+| File | Contents |
+|---|---|
+| `cuda/cuqpad.h` | arrays, loops, data layout |
+| `cuda/cuqfield.cu` | memory, field solvers and slices |
+| `cuda/cuqplasma.cu` | plasma particles |
+| `cuda/cuqbeam.cu` | beam particles |
+| `cuda/cuqlaser.cu` | laser envelope |
+
+The methods are those above, with these differences:
+
+- All kernels run in order on the default stream without waiting. The host waits once per
+  predictor-corrector iteration (residual) and once per sort (number of particles).
+- The residual is written directly to pinned host memory and the host takes the maximum.
+- The tridiagonal and laser systems are solved in shared memory if they fit in 48 KB (up
+  to 2944 radial cells, and 1536 with lasers), otherwise in global memory.
+- `loop("name", a, b, [=] __device__ (int i) {...})` is a simple loop, and
+  `CUQ_LAUNCH` starts the kernels that use shared memory.
+
+`source/gpu/Makefile` lists the Kokkos kernels. `config/make.gpu_cuda` replaces that list and
+has the rule for `.cu` files.
+
 ## Differences from the CPU code
 
 1. **Background with several stages.** The CPU code makes the neutralizing background of
@@ -93,13 +128,16 @@ down. Turn it off for production runs.
       OMPI_CXX=g++ HYPRE_LIB=... JSON_HOME=... HDF5_INC=... HDF5_LIB=... CXX_LIB=-lstdc++
 
 `CUDA_ARCH` must be the one Kokkos was built for: `sm_70` (V100), `sm_80` (A100) or `sm_90`
-(H100). `KK_STD=c++17` is needed for Kokkos 4. `config/make.tp12_cpu` is for the CPU version.
+(H100). `make.gpu_cuda` uses the same names, with `CUDA_HOST_CXX=g++` instead of `OMPI_CXX`,
+`MPI_INC=-I...` if `mpicxx --showme:incdirs` does not work, and no `KOKKOS_HOME`; any
+`CUDA_ARCH` can be chosen. `KK_STD=c++17` is needed for Kokkos 4. `config/make.tp12_cpu` is for the CPU version.
 
 ## Timing
 
     python3 gpu/test/timing.py --cpu build_cpu/qpad.e --gpu build_gpu/qpad.e --cores 6
 
-`--gpus 1,2,4,8` tries several numbers of GPUs, `--cases medium,large` chooses the cases
+Several GPU versions can be given, `--gpu build_gpu/qpad.e build_cuda/qpad.e`, and are
+compared with the first one. `--gpus 1,2,4,8` tries several numbers of GPUs, `--cases medium,large` chooses the cases
 and `--mpirun srun` is for Slurm. The times leave out filling the pipeline, so they are for
 runs with many more 3D steps than GPUs.
 

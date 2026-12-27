@@ -6,13 +6,17 @@
 # time per step. This leaves out startup and output. The CPU version is run on one core,
 # and on all the cores with one pipeline stage per core, which is its best case.
 # The GPU version runs with one process per GPU. For several GPUs, use for example
-# --gpus 1,2,4,8. On a cluster, run this inside a job; --mpirun srun uses srun.
+# --gpus 1,2,4,8. Several GPU versions can be compared by giving more than one executable:
+#
+#   python3 timing.py --gpu build_gpu/qpad.e build_cuda/qpad.e
+#
+# On a cluster, run this inside a job; --mpirun srun uses srun.
 import argparse, json, os, re, shutil, subprocess, sys, time
 
 here = os.path.dirname(os.path.abspath(__file__))
 ap = argparse.ArgumentParser()
 ap.add_argument('--cpu', help='qpad.e of the CPU version')
-ap.add_argument('--gpu', help='qpad.e of the GPU version')
+ap.add_argument('--gpu', nargs='+', default=[], help='qpad.e of one or more GPU versions')
 ap.add_argument('--cores', type=int, default=max(1, (os.cpu_count() or 2)//2),
                 help='number of CPU cores (default: half of the hardware threads)')
 ap.add_argument('--gpus', default='1', help='numbers of GPUs to try, such as 1,2,4')
@@ -74,19 +78,25 @@ for case in a.cases.split(','):
             k = f'CPU, {a.cores} cores'
             t[k] = per_step(a.cpu, f'cpu{a.cores}', 'standard', case, a.cores)
             print(f'  {k:<16} {t[k]:9.3f} s per 3D step', flush=True)
-    if a.gpu:
+    base = {}   # time of the first GPU version, to compare the others with it
+    for exe in a.gpu:
         first = None
+        # versions are told apart by the name of their directory
+        ver = os.path.basename(os.path.dirname(os.path.abspath(exe)))
+        if len(a.gpu) > 1: print(f'  {ver}', flush=True)
         for n in [int(x) for x in a.gpus.split(',')]:
             if nz % n:
                 print(f'  {n} GPUs: skipped, {nz} slices cannot be divided evenly')
                 continue
-            g = per_step(a.gpu, f'gpu{n}', 'gpu', case, n)
+            g = per_step(exe, f'{ver}_gpu{n}', 'gpu', case, n)
             label = 'GPU' if n == 1 else f'{n} GPUs'
             print(f'  {label:<16} {g:9.3f} s per 3D step', flush=True)
             for k, v in t.items():
                 print(f'    speedup over {k}: {v/g:.1f}x', flush=True)
+            if n in base: print(f'    speedup over {base[n][0]}: {base[n][1]/g:.2f}x', flush=True)
+            else: base[n] = (ver, g)
             if first: print(f'    speedup over {first[0]} GPU(s): {first[1]/g:.2f}x', flush=True)
             else: first = (n, g)
         if a.profile:
-            path = run(a.gpu, 'gpuprof', 'gpu', case, 1, 1 + a.steps, True)[1]
+            path = run(exe, f'{ver}_prof', 'gpu', case, 1, 1 + a.steps, True)[1]
             print(f'    kernel times are in {path}/TIMING')
